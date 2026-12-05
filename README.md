@@ -1,6 +1,16 @@
-# iPhone Shop System
+﻿# iPhone Shop System
 
 A Windows Forms desktop application (C#, .NET Framework 4.7.2) for managing an iPhone shop: stock, sales, billing and users. Data is stored in MySQL.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Login](screenshots/login.png) | ![Admin dashboard](screenshots/admin-dashboard.png) |
+| ![Manager dashboard](screenshots/manager-dashboard.png) | ![Cashier](screenshots/cashier.png) |
+| ![Inventory](screenshots/inventory.png) | ![Sales analytics](screenshots/analytics.png) |
+
+(Sample data only.)
 
 ## Features
 

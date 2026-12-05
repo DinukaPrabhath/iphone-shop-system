@@ -9,7 +9,7 @@ namespace IPhoneShopSystem
 {
     public partial class StockControlForm : Form
     {
-        private string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+        private string connString = Db.ConnectionString;
 
         public StockControlForm()
         {
@@ -35,7 +35,7 @@ namespace IPhoneShopSystem
                     string query = "SELECT id as 'ID', model_name as 'Model',colour as 'Colour', quantity as 'Qty', price as 'Price' FROM inventory";
                     if (!string.IsNullOrEmpty(searchKeyword))
                     {
-                        query += " WHERE id LIKE  OR model_name LIKE @search";//to prevent sql injection
+                        query += " WHERE id LIKE @search OR model_name LIKE @search";//to prevent sql injection
                     }
 
                     MySqlDataAdapter da = new MySqlDataAdapter(query, conn);//Transfers data from database to DataTable.
@@ -73,6 +73,14 @@ namespace IPhoneShopSystem
                 return;
             }
 
+            if (string.IsNullOrWhiteSpace(txtModel.Text) ||
+                !int.TryParse(txtQty.Text, out int qtyValue) || qtyValue < 0 ||
+                !decimal.TryParse(txtPrice.Text, out decimal priceValue) || priceValue < 0)
+            {
+                MessageBox.Show("Enter a model name, a valid quantity (0 or more) and a valid price.", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             using (MySqlConnection conn = new MySqlConnection(connString))
             {
                 try
@@ -82,8 +90,8 @@ namespace IPhoneShopSystem
                     MySqlCommand cmd = new MySqlCommand(query, conn);
 
                     cmd.Parameters.AddWithValue("@model", txtModel.Text);
-                    cmd.Parameters.AddWithValue("@qty", txtQty.Text);
-                    cmd.Parameters.AddWithValue("@price", txtPrice.Text);
+                    cmd.Parameters.AddWithValue("@qty", qtyValue);
+                    cmd.Parameters.AddWithValue("@price", priceValue);
                     cmd.Parameters.AddWithValue("@id", txtID.Text);
 
                     int result = cmd.ExecuteNonQuery();
@@ -131,6 +139,7 @@ namespace IPhoneShopSystem
                     cmd.Parameters.AddWithValue("@id", id);
                     cmd.ExecuteNonQuery();
                     LoadStockData();
+                    ClearFields();
                 }
                 catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
             }

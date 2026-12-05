@@ -9,7 +9,7 @@ namespace IPhoneShopSystem
     public partial class ManageUsersForm : Form //inheritance
     {
 
-        string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+        string connString = Db.ConnectionString;
 
         public ManageUsersForm()
         {
@@ -54,7 +54,7 @@ namespace IPhoneShopSystem
         // Save User //polymorphism
         private void btnSaveUser_Click(object sender, EventArgs e)//can be button,text box 
         {
-            if (string.IsNullOrEmpty(txtUsername.Text) || string.IsNullOrEmpty(txtPassword.Text) || cmbRole.SelectedIndex == -1)
+            if (string.IsNullOrWhiteSpace(txtUsername.Text) || string.IsNullOrEmpty(txtPassword.Text) || cmbRole.SelectedIndex == -1)
             {
                 MessageBox.Show("Please fill all fields!");
                 return;
@@ -65,10 +65,20 @@ namespace IPhoneShopSystem
                 try
                 {
                     conn.Open();
+                    Db.EnsurePasswordColumn(conn);
+
+                    MySqlCommand check = new MySqlCommand("SELECT COUNT(*) FROM users WHERE username = @user", conn);
+                    check.Parameters.AddWithValue("@user", txtUsername.Text.Trim());
+                    if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                    {
+                        MessageBox.Show("That username already exists!");
+                        return;
+                    }
+
                     string query = "INSERT INTO users (username, password, role) VALUES (@user, @pass, @role)";
                     MySqlCommand cmd = new MySqlCommand(query, conn);
-                    cmd.Parameters.AddWithValue("@user", txtUsername.Text);
-                    cmd.Parameters.AddWithValue("@pass", txtPassword.Text);
+                    cmd.Parameters.AddWithValue("@user", txtUsername.Text.Trim());
+                    cmd.Parameters.AddWithValue("@pass", Db.HashPassword(txtPassword.Text));
                     cmd.Parameters.AddWithValue("@role", cmbRole.SelectedItem.ToString());
                     cmd.ExecuteNonQuery();
 
@@ -97,6 +107,18 @@ namespace IPhoneShopSystem
                         try
                         {
                             conn.Open();
+
+                            // never delete the last admin account
+                            MySqlCommand guard = new MySqlCommand(
+                                "SELECT COUNT(*) FROM users WHERE LOWER(role)='admin' AND id <> @id", conn);
+                            guard.Parameters.AddWithValue("@id", userId);
+                            string selectedRole = dgvUsers.SelectedRows[0].Cells["User Role"].Value.ToString().Trim().ToLower();
+                            if (selectedRole == "admin" && Convert.ToInt32(guard.ExecuteScalar()) == 0)
+                            {
+                                MessageBox.Show("You cannot delete the last admin account!");
+                                return;
+                            }
+
                             MySqlCommand cmd = new MySqlCommand("DELETE FROM users WHERE id = @id", conn);
                             cmd.Parameters.AddWithValue("@id", userId);
                             cmd.ExecuteNonQuery();
@@ -126,8 +148,7 @@ namespace IPhoneShopSystem
 
         private void btnBack_Click(object sender, EventArgs e)
         {
-            new AdminForm().Show();
-            this.Close();
+            this.Close();//the Admin dashboard is still open behind this form
         }
 
        

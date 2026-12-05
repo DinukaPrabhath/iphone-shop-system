@@ -10,7 +10,7 @@ namespace IPhoneShopSystem
     public partial class ManageInventoryForm : Form
     {
         string imageLocation = "";// store image path
-        string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";//info to need connect with db
+        string connString = Db.ConnectionString;//info to need connect with db
 
         public ManageInventoryForm()
         {
@@ -51,12 +51,37 @@ namespace IPhoneShopSystem
 
 
 
+        // checks the form fields; returns parsed price and qty
+        private bool ValidateInput(out decimal price, out int qty)
+        {
+            price = 0; qty = 0;
+            if (string.IsNullOrWhiteSpace(txtModel.Text) || string.IsNullOrWhiteSpace(txtIMEI.Text))
+            {
+                MessageBox.Show("Please enter the model and IMEI!", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            if (!decimal.TryParse(txtPrice.Text, out price) || price < 0)
+            {
+                MessageBox.Show("Price must be a valid number!", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            if (!int.TryParse(txtQty.Text, out qty) || qty < 0)
+            {
+                MessageBox.Show("Quantity must be a whole number (0 or more)!", "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            return true;
+        }
+
         private void btnSave_Click(object sender, EventArgs e)
         {
+            if (!ValidateInput(out decimal priceValue, out int qtyValue)) return;
+
             byte[] imageArray = null;//Creates byte array
             if (!string.IsNullOrEmpty(imageLocation))
             {
-                imageArray = File.ReadAllBytes(imageLocation); //image convert to byte array
+                try { imageArray = File.ReadAllBytes(imageLocation); } //image convert to byte array
+                catch (Exception ex) { MessageBox.Show("Could not read image: " + ex.Message); return; }
             }
             //automatically closes the connection after use
             using (MySqlConnection conn = new MySqlConnection(connString))
@@ -73,8 +98,8 @@ namespace IPhoneShopSystem
                     cmd.Parameters.AddWithValue("@imei", txtIMEI.Text);
                     cmd.Parameters.AddWithValue("@colour", cmbColour.Text);
                     cmd.Parameters.AddWithValue("@storage", cmbStorage.Text);
-                    cmd.Parameters.AddWithValue("@price", txtPrice.Text);
-                    cmd.Parameters.AddWithValue("@qty", txtQty.Text);
+                    cmd.Parameters.AddWithValue("@price", priceValue);
+                    cmd.Parameters.AddWithValue("@qty", qtyValue);
                     cmd.Parameters.AddWithValue("@img", imageArray);
 
                     cmd.ExecuteNonQuery();//run
@@ -142,6 +167,8 @@ namespace IPhoneShopSystem
             //cheak if seleced row
             if (dgvInventory.SelectedRows.Count > 0)
             {
+                if (!ValidateInput(out decimal priceValue, out int qtyValue)) return;
+
                 string id = dgvInventory.SelectedRows[0].Cells[0].Value.ToString();
 
                 using (MySqlConnection conn = new MySqlConnection(connString))
@@ -159,8 +186,8 @@ namespace IPhoneShopSystem
                         cmd.Parameters.AddWithValue("@imei", txtIMEI.Text);
                         cmd.Parameters.AddWithValue("@color", cmbColour.Text);
                         cmd.Parameters.AddWithValue("@storage", cmbStorage.Text);
-                        cmd.Parameters.AddWithValue("@price", txtPrice.Text);
-                        cmd.Parameters.AddWithValue("@qty", txtQty.Text);
+                        cmd.Parameters.AddWithValue("@price", priceValue);
+                        cmd.Parameters.AddWithValue("@qty", qtyValue);
                         cmd.Parameters.AddWithValue("@id", id);
 
                         int rowsAffected = cmd.ExecuteNonQuery();
@@ -187,37 +214,6 @@ namespace IPhoneShopSystem
             }
         }
 
-
-
-
-
-        private void btnDelete_Click(object sender, EventArgs e)
-        {
-            if (dgvInventory.SelectedRows.Count > 0)//cheack row is selected in the DataGridView
-            {
-                string id = dgvInventory.SelectedRows[0].Cells[0].Value.ToString();//get selected id value
-
-                if (MessageBox.Show("Are you sure you want to delete this?", "Confirm", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                {
-                    using (MySqlConnection conn = new MySqlConnection(connString))
-                    {
-                        try
-                        {
-                            conn.Open();
-                            string query = "DELETE FROM inventory WHERE id = @id";
-                            MySqlCommand cmd = new MySqlCommand(query, conn);
-                            cmd.Parameters.AddWithValue("@id", id);//Passes ID safely to query
-                            cmd.ExecuteNonQuery();
-
-                            MessageBox.Show("Deleted! ");
-                            LoadInventoryData();//data refresh
-                            ClearForm();
-                        }
-                        catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
-                    }
-                }
-            }
-        }
 
 
 
@@ -269,20 +265,17 @@ namespace IPhoneShopSystem
 
         private void btnBack_Click(object sender, EventArgs e)
         {
-            this.Hide(); 
-            AdminForm admin = new AdminForm();
-            admin.Show();
+            this.Close();//the Admin dashboard is still open behind this form
         }
 
         private void txtSearch_TextChanged(object sender, EventArgs e)
         {
-            string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
             using (MySqlConnection conn = new MySqlConnection(connString))
             {
                 try
                 {
                     conn.Open();
-                    string query = "SELECT id, model_name, imei, colour, storage, price, quantity FROM inventory WHERE model_name LIKE @search";
+                    string query = "SELECT id, model_name, imei, colour, storage, price, quantity FROM inventory WHERE model_name LIKE @search OR imei LIKE @search";
 
                     MySqlDataAdapter adapter = new MySqlDataAdapter(query, conn);
                     adapter.SelectCommand.Parameters.AddWithValue("@search", "%" + txtSearch.Text + "%");//Searches phones by model.
@@ -300,7 +293,7 @@ namespace IPhoneShopSystem
 
 
 
-        private void guna2GradientButton1_Click(object sender, EventArgs e)
+        private void btnDelete_Click(object sender, EventArgs e)
         {
             {
                 if (dgvInventory.SelectedRows.Count > 0)

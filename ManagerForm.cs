@@ -13,7 +13,7 @@ namespace IPhoneShopSystem
 {
     public partial class ManagerForm : Form//inher
     {
-        private string connectionString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";//enc
+        private string connectionString = Db.ConnectionString;//enc
         public ManagerForm()
         {
             InitializeComponent();
@@ -28,27 +28,30 @@ namespace IPhoneShopSystem
 
         private void guna2GradientButton4_Click(object sender, EventArgs e)
         {
-            StockControlForm stockForm = new StockControlForm();
-            stockForm.Show();
+            new StockControlForm().Show();
         }
         private void LoadDoughnutChart()
         {
             // Chart Clear 
             chartDoughnut.Series[0].Points.Clear();
 
-            using (MySqlConnection conn = new MySqlConnection(connectionString))
+            try
             {
-                string query = "SELECT model_name, SUM(quantity) FROM inventory GROUP BY model_name";
-                MySqlCommand cmd = new MySqlCommand(query, conn);
-                conn.Open();
-                MySqlDataReader dr = cmd.ExecuteReader();//create datareader
-
-                while (dr.Read())
+                using (MySqlConnection conn = new MySqlConnection(connectionString))
                 {
-            
-                    chartDoughnut.Series[0].Points.AddXY(dr[0].ToString(), dr[1]);//input model,quntity
+                    string query = "SELECT model_name, SUM(quantity) FROM inventory GROUP BY model_name";
+                    MySqlCommand cmd = new MySqlCommand(query, conn);
+                    conn.Open();
+                    using (MySqlDataReader dr = cmd.ExecuteReader())//create datareader
+                    {
+                        while (dr.Read())
+                        {
+                            chartDoughnut.Series[0].Points.AddXY(dr[0].ToString(), dr[1]);//input model,quntity
+                        }
+                    }
                 }
             }
+            catch (Exception ex) { MessageBox.Show("Error loading chart: " + ex.Message); }
 
           
             chartDoughnut.Series[0].IsValueShownAsLabel = true;//show
@@ -58,40 +61,42 @@ namespace IPhoneShopSystem
         {
             chartLine.Series[0].Points.Clear();
 
-            using (MySqlConnection conn = new MySqlConnection(connectionString))
+            try
             {
-              
-                string query = "SELECT model_name, quantity FROM inventory ORDER BY id ASC"; MySqlCommand cmd = new MySqlCommand(query, conn);
-                conn.Open();
-                MySqlDataReader dr = cmd.ExecuteReader();//get only single value
-
-                while (dr.Read())
+                using (MySqlConnection conn = new MySqlConnection(connectionString))
                 {
-                    chartLine.Series[0].Points.AddXY(dr[0].ToString(), dr[1]);
+                    string query = "SELECT model_name, quantity FROM inventory ORDER BY id ASC";
+                    MySqlCommand cmd = new MySqlCommand(query, conn);
+                    conn.Open();
+                    using (MySqlDataReader dr = cmd.ExecuteReader())
+                    {
+                        while (dr.Read())
+                        {
+                            chartLine.Series[0].Points.AddXY(dr[0].ToString(), dr[1]);
+                        }
+                    }
                 }
             }
+            catch (Exception ex) { MessageBox.Show("Error loading chart: " + ex.Message); }
         }
 
         private void LoadQuickStats()
         {
-            string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
-
-            using (MySqlConnection conn = new MySqlConnection(connString))
+            using (MySqlConnection conn = new MySqlConnection(connectionString))
             {
                 try
                 {
                     conn.Open();
 
                 
-                    string qSales = "SELECT SUM(price * quantity) FROM inventory";
+                    string qSales = "SELECT IFNULL(SUM(total_price), 0) FROM sales";
                     MySqlCommand cmdSales = new MySqlCommand(qSales, conn);
-                    object salesVal = cmdSales.ExecuteScalar();
-                    lblTotalSales.Text = (salesVal != DBNull.Value) ? "$" + Convert.ToDecimal(salesVal).ToString("N2") : "$0.00";//set point 2,poly
+                    lblTotalSales.Text = "Rs. " + Convert.ToDecimal(cmdSales.ExecuteScalar()).ToString("N2");//set point 2,poly
 
 
-                    string qItems = "SELECT SUM(quantity) FROM inventory";
+                    string qItems = "SELECT IFNULL(SUM(quantity), 0) FROM inventory";
                     MySqlCommand cmdItems = new MySqlCommand(qItems, conn);
-                    lblTotalItems.Text = cmdItems.ExecuteScalar().ToString() ?? "0";
+                    lblTotalItems.Text = cmdItems.ExecuteScalar().ToString();
 
 
                     string qLow = "SELECT COUNT(*) FROM inventory WHERE quantity <= 5";
@@ -103,7 +108,7 @@ namespace IPhoneShopSystem
                     MySqlCommand cmdUsers = new MySqlCommand(qUsers, conn);
                     lblActiveUsers.Text = cmdUsers.ExecuteScalar().ToString();
 
-                    if (int.Parse(lblLowStock.Text) > 0)
+                    if (int.TryParse(lblLowStock.Text, out int low) && low > 0)
                     {
                         lblLowStock.BackColor = Color.DarkRed; 
                     }

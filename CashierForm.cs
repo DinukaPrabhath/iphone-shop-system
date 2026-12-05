@@ -9,7 +9,7 @@ namespace IPhoneShopSystem
 {
     public partial class CashierForm : Form
     {
-        private string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+        private string connString = Db.ConnectionString;
         DataTable cartTable = new DataTable();//memoery table to store cart data
 
         public CashierForm()
@@ -33,6 +33,7 @@ namespace IPhoneShopSystem
         {
             if (cartTable.Columns.Count == 0)
             {
+                cartTable.Columns.Add("ID", typeof(int));
                 cartTable.Columns.Add("Model");
                 cartTable.Columns.Add("Price", typeof(double));
                 cartTable.Columns.Add("Qty", typeof(int));
@@ -40,6 +41,8 @@ namespace IPhoneShopSystem
                 cartTable.Columns.Add("SubTotal", typeof(double));
             }
             dgvCart.DataSource = cartTable;//display
+            if (dgvCart.Columns.Contains("ID"))
+                dgvCart.Columns["ID"].Visible = false;
         }
 
         public void LoadStockData(string searchKeyword = "")
@@ -104,34 +107,58 @@ namespace IPhoneShopSystem
 
         private void btnAddToCart_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(txtCustName.Text) || string.IsNullOrEmpty(txtCustMobile.Text))//cheack value fill or not
+            if (string.IsNullOrWhiteSpace(txtCustName.Text) || string.IsNullOrWhiteSpace(txtCustMobile.Text))//cheack value fill or not
             {
                 MessageBox.Show("Please enter Customer Name and Mobile Number!");
                 return;
             }
 
-            if (dgvStock.SelectedRows.Count > 0)//row is seleced or not
+            if (dgvStock.SelectedRows.Count == 0)//row is seleced or not
             {
-                string model = dgvStock.SelectedRows[0].Cells["Model"].Value.ToString();//get details
-                double price = Convert.ToDouble(dgvStock.SelectedRows[0].Cells["Price"].Value);
-                int availableQty = Convert.ToInt32(dgvStock.SelectedRows[0].Cells["Qty"].Value);
+                MessageBox.Show("Please select a phone from the stock table first!");
+                return;
+            }
 
-                if (availableQty > 0)
+            DataGridViewRow sel = dgvStock.SelectedRows[0];
+            int id = Convert.ToInt32(sel.Cells["ID"].Value);
+            string model = sel.Cells["Model"].Value.ToString();//get details
+            string colour = sel.Cells["Colour"].Value == DBNull.Value ? "" : sel.Cells["Colour"].Value.ToString();
+            double price = Convert.ToDouble(sel.Cells["Price"].Value);
+            int availableQty = Convert.ToInt32(sel.Cells["Qty"].Value);
+
+            // same phone already in the cart -> increase its quantity
+            foreach (DataRow existing in cartTable.Rows)
+            {
+                if (Convert.ToInt32(existing["ID"]) == id)
                 {
-                    DataRow row = cartTable.NewRow();//create new row
-                    row["Model"] = model;
-                    row["Price"] = price;
-                    row["Qty"] = 1;
-                    row["Colour"] = "colour";
-                    row["SubTotal"] = price;
-                    cartTable.Rows.Add(row);//add
+                    int newQty = Convert.ToInt32(existing["Qty"]) + 1;
+                    if (newQty > availableQty)
+                    {
+                        MessageBox.Show("Only " + availableQty + " in stock!");
+                        return;
+                    }
+                    existing["Qty"] = newQty;
+                    existing["SubTotal"] = price * newQty;
                     CalculateTotal();
-                }
-                else
-                {
-                    MessageBox.Show("Out of stock!");
+                    return;
                 }
             }
+
+            if (availableQty <= 0)
+            {
+                MessageBox.Show("Out of stock!");
+                return;
+            }
+
+            DataRow row = cartTable.NewRow();//create new row
+            row["ID"] = id;
+            row["Model"] = model;
+            row["Price"] = price;
+            row["Qty"] = 1;
+            row["Colour"] = colour;
+            row["SubTotal"] = price;
+            cartTable.Rows.Add(row);//add
+            CalculateTotal();
         }
 
         private void CalculateTotal()
@@ -160,54 +187,62 @@ namespace IPhoneShopSystem
                 return;
             }
 
+            double total = 0;
+            foreach (DataRow r in cartTable.Rows)
+                total += Convert.ToDouble(r["SubTotal"]);
+
             using (MySqlConnection conn = new MySqlConnection(connString))//open db con
             {
+                MySqlTransaction tx = null;
                 try
                 {
                     conn.Open();
+                    tx = conn.BeginTransaction();//all or nothing
 
                     //loop carttable
                     foreach (DataRow row in cartTable.Rows)
                     {
+                        int id = Convert.ToInt32(row["ID"]);
                         string modelName = row["Model"].ToString();
                         int soldQty = Convert.ToInt32(row["Qty"]);//get m,q
 
-                        string updateQuery = "UPDATE inventory SET quantity = quantity - @qty WHERE model_name = @model";
-                        MySqlCommand cmd = new MySqlCommand(updateQuery, conn);
+                        // only succeeds if enough stock is still there
+                        MySqlCommand cmd = new MySqlCommand("UPDATE inventory SET quantity = quantity - @qty WHERE id = @id AND quantity >= @qty", conn, tx);
                         cmd.Parameters.AddWithValue("@qty", soldQty);
-                        cmd.Parameters.AddWithValue("@model", modelName);
-                        cmd.ExecuteNonQuery();//update db
+                        cmd.Parameters.AddWithValue("@id", id);
+                        if (cmd.ExecuteNonQuery() == 0)
+                            throw new InvalidOperationException("Not enough stock for " + modelName + ".");
 
-                        string salesQuery = "INSERT INTO sales (customer_name, customer_mobile, model_name, qty, total_price) VALUES (@cust, @mobile, @model, @qty, @total)";
-                        MySqlCommand salesCmd = new MySqlCommand(salesQuery, conn);
-                        salesCmd.Parameters.AddWithValue("@cust", txtCustName.Text);
-                        salesCmd.Parameters.AddWithValue("@mobile", txtCustMobile.Text);
+                        MySqlCommand salesCmd = new MySqlCommand("INSERT INTO sales (customer_name, customer_mobile, model_name, qty, total_price) VALUES (@cust, @mobile, @model, @qty, @total)", conn, tx);
+                        salesCmd.Parameters.AddWithValue("@cust", txtCustName.Text.Trim());
+                        salesCmd.Parameters.AddWithValue("@mobile", txtCustMobile.Text.Trim());
                         salesCmd.Parameters.AddWithValue("@model", modelName);
                         salesCmd.Parameters.AddWithValue("@qty", soldQty);
                         salesCmd.Parameters.AddWithValue("@total", row["SubTotal"]);
                         salesCmd.ExecuteNonQuery();
                     }
 
-                  
-                    double total = 0;
-                    foreach (DataRow r in cartTable.Rows)
-                        total += Convert.ToDouble(r["SubTotal"]);
-
-                    //bill call
-                    GenerateBillFile(txtCustName.Text, txtCustMobile.Text, total);
-
-                    MessageBox.Show("Transaction Successful! Inventory Updated and Bill Saved.");
-
-                   
-                    cartTable.Rows.Clear();
-                    lblTotalAmount.Text = "Total: Rs. 0.00";
-                    LoadStockData(); // Grid  refresh 
+                    tx.Commit();
                 }
                 catch (Exception ex)
                 {
+                    try { tx?.Rollback(); } catch { }
                     MessageBox.Show("Error processing transaction: " + ex.Message);
+                    LoadStockData(txtSearch.Text);
+                    return;
                 }
             }
+
+            //bill call
+            GenerateBillFile(txtCustName.Text.Trim(), txtCustMobile.Text.Trim(), total);
+
+            MessageBox.Show("Transaction Successful! Inventory Updated.");
+
+            cartTable.Rows.Clear();
+            lblTotalAmount.Text = "Total: Rs. 0.00";
+            txtCustName.Clear();
+            txtCustMobile.Clear();
+            LoadStockData(txtSearch.Text); // Grid  refresh
         }
         // bill genar
         private void GenerateBillFile(string customerName, string mobile, double totalAmount)
@@ -235,10 +270,10 @@ namespace IPhoneShopSystem
                     sw.WriteLine("Customer: " + customerName);
                     sw.WriteLine("Mobile: " + mobile);
                     sw.WriteLine("----------------------------------------");
-                    sw.WriteLine(string.Format("{0,-15} {1,-10} {2,-5} {3,-10}", "Model", "Colour", "Qty", "Total"));//line up headers
+                    sw.WriteLine(string.Format("{0,-18} {1,-10} {2,-5} {3,10}", "Model", "Colour", "Qty", "Total"));//line up headers
                     foreach (DataRow row in cartTable.Rows)
                     {
-                        sw.WriteLine(string.Format("{0,-20} {1,-10} {2,-10}",
+                        sw.WriteLine(string.Format("{0,-18} {1,-10} {2,-5} {3,10:N2}",
                             row["Model"], row["Colour"], row["Qty"], row["SubTotal"]));
                     }
 

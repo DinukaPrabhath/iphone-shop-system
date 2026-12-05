@@ -16,7 +16,14 @@ namespace IPhoneShopSystem
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            // No single "main" form: logout opens a new login form, so the app
+            // must keep running until every form is closed.
+            Application.Idle += (sender, e) =>
+            {
+                if (Application.OpenForms.Count == 0) Application.Exit();
+            };
+            new Form1().Show();
+            Application.Run();
         }
     }
 }

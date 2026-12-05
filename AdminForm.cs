@@ -13,7 +13,7 @@ namespace IPhoneShopSystem
 {
     public partial class AdminForm : Form
     {
-        private string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+        private string connString = Db.ConnectionString;
 
         public AdminForm()
         {
@@ -24,6 +24,7 @@ namespace IPhoneShopSystem
         {
             
             UpdateDashboardData();
+            this.Activated += (o, ev) => UpdateDashboardData();//refresh after child forms change data
         }
 
         private void UpdateDashboardData()//method
@@ -36,9 +37,9 @@ namespace IPhoneShopSystem
 
                     lblTotalItems.Text = new MySqlCommand("SELECT IFNULL(SUM(quantity), 0) FROM inventory", conn).ExecuteScalar().ToString();
 
-                    lblTotalSales.Text = "$" + new MySqlCommand("SELECT IFNULL(SUM(total_price), 0) FROM sales WHERE DATE(sale_date) = CURDATE()", conn).ExecuteScalar().ToString();
+                    lblTotalSales.Text = "Rs. " + Convert.ToDecimal(new MySqlCommand("SELECT IFNULL(SUM(total_price), 0) FROM sales WHERE DATE(sale_date) = CURDATE()", conn).ExecuteScalar()).ToString("N2");
 
-                    lblLowStock.Text = new MySqlCommand("SELECT COUNT(*) FROM inventory WHERE quantity < 5", conn).ExecuteScalar().ToString();
+                    lblLowStock.Text = new MySqlCommand("SELECT COUNT(*) FROM inventory WHERE quantity <= 5", conn).ExecuteScalar().ToString();
 
                     lblActiveUsers.Text = new MySqlCommand("SELECT COUNT(*) FROM users", conn).ExecuteScalar().ToString();
                 }
@@ -53,8 +54,7 @@ namespace IPhoneShopSystem
        
         private void btnManageUsers_Click(object sender, EventArgs e)//abstraction
         {
-            ManageUsersForm userForm = new ManageUsersForm(); 
-            userForm.Show();
+            new ManageUsersForm().Show();
         }
 
         

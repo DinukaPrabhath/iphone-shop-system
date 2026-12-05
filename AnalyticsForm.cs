@@ -8,7 +8,7 @@ namespace IPhoneShopSystem
 {
     public partial class AnalyticsForm : Form
     {
-        private string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+        private string connString = Db.ConnectionString;
 
         public AnalyticsForm()
         {
@@ -43,7 +43,7 @@ namespace IPhoneShopSystem
                             total += Convert.ToDecimal(row["total_price"]);
                         }
                     }
-                    lable3.Text = "Total Revenue: $" + total.ToString("N2");
+                    lable3.Text = "Total Revenue: Rs. " + total.ToString("N2");
                     
                 }
                 catch (Exception ex) { MessageBox.Show("Error: " + ex.Message); }
@@ -59,6 +59,12 @@ namespace IPhoneShopSystem
         private void btnBack_Click(object sender, EventArgs e)
         {
             this.Close();
+        }
+
+        // wrap a value in quotes and escape quotes inside it
+        private static string Csv(string value)
+        {
+            return "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
         }
 
        private void btnExport_Click(object sender, EventArgs e)
@@ -78,7 +84,7 @@ namespace IPhoneShopSystem
             {
                
                         //write col names
-                sw.WriteLine("iPhone Model,Price,Sold By,Date");
+                sw.WriteLine("iPhone Model,Price,Customer,Date");
 
           
                 foreach (DataGridViewRow row in dgvRecentSales.Rows)
@@ -90,7 +96,7 @@ namespace IPhoneShopSystem
                         string user = row.Cells["customer_name"].Value?.ToString();
                         string date = row.Cells["sale_date"].Value?.ToString();
 
-                                sw.WriteLine($"\"{model}\",\"{price}\",\"{user}\",\"{date}\"");
+                                sw.WriteLine(string.Join(",", Csv(model), Csv(price), Csv(user), Csv(date)));
                             }
                 }
             }

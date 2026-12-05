@@ -612,7 +612,7 @@
             this.btnDelete.Size = new System.Drawing.Size(117, 45);
             this.btnDelete.TabIndex = 25;
             this.btnDelete.Text = "Delete ";
-            this.btnDelete.Click += new System.EventHandler(this.guna2GradientButton1_Click);
+            this.btnDelete.Click += new System.EventHandler(this.btnDelete_Click);
             // 
             // guna2TextBox1
             // 

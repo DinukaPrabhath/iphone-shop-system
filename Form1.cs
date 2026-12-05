@@ -11,7 +11,7 @@ namespace IPhoneShopSystem
         public Form1()
         {
             InitializeComponent();//constuctor
-        
+            this.AcceptButton = btnLogin;//Enter key logs in
         }
 
         private void btnLogin_Click(object sender, EventArgs e)
@@ -25,7 +25,7 @@ namespace IPhoneShopSystem
                 return;
             }
 
-            string connString = "server=localhost;database=iphone_shop_db;uid=root;pwd=;";
+            string connString = Db.ConnectionString;
 
             using (MySqlConnection conn = new MySqlConnection(connString))
             {
@@ -34,34 +34,54 @@ namespace IPhoneShopSystem
                     conn.Open();
 
                   //cheack from db
-                    string query = "SELECT role FROM users WHERE username=@user AND password=@pass";
+                    Db.EnsurePasswordColumn(conn);
+                    string query = "SELECT id, password, role FROM users WHERE username=@user";
                     MySqlCommand cmd = new MySqlCommand(query, conn);
                     cmd.Parameters.AddWithValue("@user", username);
-                    cmd.Parameters.AddWithValue("@pass", password);
 
-                 
-                    object result = cmd.ExecuteScalar();//return single value
-
-                    if (result != null)
+                    string storedPass = null, roleValue = null;
+                    long userId = 0;
+                    using (MySqlDataReader dr = cmd.ExecuteReader())
                     {
-                       
-                        string role = result.ToString().Trim().ToLower();
+                        if (dr.Read())
+                        {
+                            userId = Convert.ToInt64(dr["id"]);
+                            storedPass = dr["password"].ToString();
+                            roleValue = dr["role"].ToString();
+                        }
+                    }
+
+                    if (storedPass != null && Db.VerifyPassword(password, storedPass))
+                    {
+                        // old plain-text password: upgrade it to a hash on first login
+                        if (!Db.IsHashed(storedPass))
+                        {
+                            MySqlCommand up = new MySqlCommand("UPDATE users SET password=@p WHERE id=@id", conn);
+                            up.Parameters.AddWithValue("@p", Db.HashPassword(password));
+                            up.Parameters.AddWithValue("@id", userId);
+                            up.ExecuteNonQuery();
+                        }
+
+                        string role = roleValue.Trim().ToLower();
 
                         if (role == "admin")
                         {
                             AdminForm admin = new AdminForm();
+                            admin.FormClosed += (s, a) => this.Close();//closing the dashboard exits the app (or returns here after logout)
                             admin.Show();
                             this.Hide();
                         }
                         else if (role == "manager")
                         {
                             ManagerForm manager = new ManagerForm();
+                            manager.FormClosed += (s, a) => this.Close();//closing the dashboard exits the app (or returns here after logout)
                             manager.Show();
                             this.Hide();
                         }
                         else if (role == "cashier")
                         {
                             CashierForm cashier = new CashierForm();
+                            cashier.FormClosed += (s, a) => this.Close();//closing the dashboard exits the app (or returns here after logout)
                             cashier.Show();
                             this.Hide();
                         }

@@ -78,6 +78,29 @@ namespace IPhoneShopSystem
                     cb.BorderRadius = 8;
                     cb.BorderColor = Border;
                     cb.FocusedState.BorderColor = Primary;
+                    StyleRowLabel(cb);
+                }
+                else if (c is TextBoxBase plainBox && !plainBox.Multiline)
+                {
+                    StyleInlineBox(plainBox);
+                }
+                else if (c is Guna2GroupBox group)
+                {
+                    group.BorderRadius = 10;
+                    group.FillColor = Card;
+                    group.BorderColor = Border;
+                    group.CustomBorderColor = Primary;
+                    group.ForeColor = Color.White;
+                    group.Font = new Font("Segoe UI Semibold", 10F);
+                    foreach (Control inner in group.Controls)
+                    {
+                        if (inner is Label gl)
+                        {
+                            gl.ForeColor = TextMuted;
+                            gl.BackColor = Card;
+                            gl.Font = new Font("Segoe UI Semibold", 10F);
+                        }
+                    }
                 }
                 else if (c is DataGridView grid)
                 {
@@ -93,6 +116,51 @@ namespace IPhoneShopSystem
                 }
 
                 if (c.HasChildren) Walk(c, childInside);
+            }
+        }
+
+        // old design: a rounded white pill (Guna2TextBox) with a label and a plain TextBox drawn on top of it
+        private static void StyleInlineBox(TextBoxBase box)
+        {
+            box.BorderStyle = BorderStyle.None;
+            box.BackColor = Card;
+            box.ForeColor = TextDark;
+            box.Font = new Font("Segoe UI", 10.5F);
+            if (box.Parent == null) return;
+            foreach (Control sibling in box.Parent.Controls)
+            {
+                if (sibling is Guna2TextBox pill && pill.Bounds.Contains(box.Bounds))
+                {
+                    pill.FillColor = Card;
+                    box.Top = pill.Top + (pill.Height - box.Height) / 2;
+                    foreach (Control l in box.Parent.Controls)
+                    {
+                        if (l is Label lbl && pill.Bounds.Contains(lbl.Bounds))
+                        {
+                            lbl.BackColor = Card;
+                            lbl.ForeColor = TextMuted;
+                            lbl.Font = new Font("Segoe UI Semibold", 10F);
+                            lbl.Top = pill.Top + (pill.Height - lbl.Height) / 2;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        // label that sits to the left of a combo box in the same row
+        private static void StyleRowLabel(Control box)
+        {
+            if (box.Parent == null) return;
+            foreach (Control l in box.Parent.Controls)
+            {
+                if (l is Label lbl && lbl.Right <= box.Left + 4 && Math.Abs((lbl.Top + lbl.Height / 2) - (box.Top + box.Height / 2)) < 16)
+                {
+                    lbl.BackColor = Card;
+                    lbl.ForeColor = TextMuted;
+                    lbl.Font = new Font("Segoe UI Semibold", 10F);
+                    lbl.Top = box.Top + (box.Height - lbl.Height) / 2;
+                }
             }
         }
 
@@ -149,6 +217,7 @@ namespace IPhoneShopSystem
             g.ColumnHeadersHeight = 42;
             g.RowTemplate.Height = 36;
             g.AllowUserToResizeRows = false;
+            g.RowsDefaultCellStyle = new DataGridViewCellStyle();
             g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
             var head = g.ColumnHeadersDefaultCellStyle;

@@ -13,12 +13,12 @@ namespace IPhoneShopSystem
         public AnalyticsForm()
         {
             InitializeComponent();
-            Theme.Apply(this);//GUI elements initialize
+            Theme.Apply(this);
+            LoadSalesData();//the Load event is not wired in the designer, so load here//GUI elements initialize
         }
 
         private void AnalyticsForm_Load(object sender, EventArgs e)
         {
-            LoadSalesData();
         }
 
         private void LoadSalesData()
@@ -33,6 +33,9 @@ namespace IPhoneShopSystem
                     DataTable dt = new DataTable();
                     da.Fill(dt);
                     dgvRecentSales.DataSource = dt;
+                    string[] headers = { "iPhone Model", "Total Price (Rs.)", "Customer", "Date" };
+                    for (int i = 0; i < headers.Length && i < dgvRecentSales.Columns.Count; i++)
+                        dgvRecentSales.Columns[i].HeaderText = headers[i];
 
                   
                     decimal total = 0;

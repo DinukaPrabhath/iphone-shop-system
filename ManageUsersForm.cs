@@ -25,10 +25,7 @@ namespace IPhoneShopSystem
 
         private void SetupGridView()
         {
-            dgvUsers.EnableHeadersVisualStyles = false;
-            dgvUsers.ColumnHeadersDefaultCellStyle.BackColor = Color.RoyalBlue;
-            dgvUsers.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            dgvUsers.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            Theme.StyleGrid(dgvUsers);
         }
 
         public void LoadUserData()

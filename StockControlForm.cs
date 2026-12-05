@@ -14,6 +14,7 @@ namespace IPhoneShopSystem
         public StockControlForm()
         {
             InitializeComponent();
+            Theme.Apply(this);
             LoadStockData();
             SetupGridHighlight(); 
         }

@@ -10,7 +10,8 @@ namespace IPhoneShopSystem
     {
         public Form1()
         {
-            InitializeComponent();//constuctor
+            InitializeComponent();
+            Theme.Apply(this);//constuctor
             this.AcceptButton = btnLogin;//Enter key logs in
         }
 

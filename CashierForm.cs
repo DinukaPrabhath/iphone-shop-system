@@ -15,6 +15,7 @@ namespace IPhoneShopSystem
         public CashierForm()
         {
             InitializeComponent();
+            Theme.Apply(this);
             SetupCart();
             LoadStockData();
 

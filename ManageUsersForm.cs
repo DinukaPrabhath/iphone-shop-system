@@ -14,6 +14,7 @@ namespace IPhoneShopSystem
         public ManageUsersForm()
         {
             InitializeComponent();
+            Theme.Apply(this);
         }
 
         private void ManageUsersForm_Load(object sender, EventArgs e)

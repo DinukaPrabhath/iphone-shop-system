@@ -12,7 +12,8 @@ namespace IPhoneShopSystem
 
         public AnalyticsForm()
         {
-            InitializeComponent();//GUI elements initialize
+            InitializeComponent();
+            Theme.Apply(this);//GUI elements initialize
         }
 
         private void AnalyticsForm_Load(object sender, EventArgs e)

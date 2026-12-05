@@ -17,6 +17,7 @@ namespace IPhoneShopSystem
         public ManagerForm()
         {
             InitializeComponent();
+            Theme.Apply(this);
             LoadQuickStats();
         }
 

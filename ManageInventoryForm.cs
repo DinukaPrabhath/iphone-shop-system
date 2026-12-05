@@ -15,6 +15,7 @@ namespace IPhoneShopSystem
         public ManageInventoryForm()
         {
             InitializeComponent();
+            Theme.Apply(this);
         }
 
         private void ManageInventoryForm_Load(object sender, EventArgs e)

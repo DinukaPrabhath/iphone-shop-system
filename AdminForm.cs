@@ -17,7 +17,8 @@ namespace IPhoneShopSystem
 
         public AdminForm()
         {
-            InitializeComponent();//constructor
+            InitializeComponent();
+            Theme.Apply(this);//constructor
         }
 
         private void AdminForm_Load(object sender, EventArgs e)

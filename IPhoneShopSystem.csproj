@@ -120,6 +120,7 @@
       <DependentUpon>CashierForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Db.cs" />
+    <Compile Include="Theme.cs" />
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
